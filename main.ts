@@ -12,7 +12,7 @@
 // stand in for those paths:
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const botDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
@@ -20,6 +20,20 @@ const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
 const source = join(botDir, 'POST.json');
 const target = join(outputDir, 'POST.json');
+
+// Fail loudly here, with the reason, if POST.json is missing or not valid JSON:
+// the gate would refuse the entry anyway, and a clear error beats a silent copy.
+let parsed: unknown;
+try {
+  parsed = JSON.parse(readFileSync(source, 'utf8'));
+} catch (err) {
+  console.error(`POST.json at ${source} is not readable JSON: ${(err as Error).message}`);
+  process.exit(1);
+}
+if (typeof parsed !== 'object' || parsed === null || typeof (parsed as { url?: unknown }).url !== 'string') {
+  console.error(`POST.json at ${source} must be a JSON object with a string "url" field`);
+  process.exit(1);
+}
 
 mkdirSync(outputDir, { recursive: true });
 try {
